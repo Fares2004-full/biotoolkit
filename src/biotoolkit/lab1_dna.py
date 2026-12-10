@@ -63,10 +63,11 @@ def most_gc_rich_window(seq: str, window: int) -> tuple[int, str, float]:
     return best_idx, best_win, best_gc
 
 
-def parse_fasta(text: str) -> dict[str, str]:
-    records: dict[str, str] = {}
-    current_name: str | None = None
-    chunks: list[str] = []
+
+def parse_fasta(text: str) -> dict:
+    records = {}
+    current_name = None
+    current_sequence = []
 
     for line in text.splitlines():
         line = line.strip()
@@ -79,15 +80,27 @@ def parse_fasta(text: str) -> dict[str, str]:
                 records[current_name] = "".join(current_sequence)
 
             header = line[1:].strip()
-            current_name = header.split()[0] if header else f"record_{len(records) + 1}"
-            chunks = []
-        elif current_name is not None:
-            chunks.append("".join(line.split()).upper())
+
+            if not header:
+                raise ValueError("FASTA header cannot be empty")
+
+            current_name = header.split()[0]
+            current_sequence = []
+
+            if current_name in records:
+                raise ValueError(f"Duplicate FASTA record: {current_name}")
+
+        else:
+            if current_name is None:
+                raise ValueError("FASTA sequence found before header")
+
+            current_sequence.append("".join(line.split()).upper())
 
     if current_name is not None:
         records[current_name] = "".join(current_sequence)
 
     return records
+
 
 
 def storage_mb(seq_or_len: str | int, bits_per_base: int = 2) -> float:
