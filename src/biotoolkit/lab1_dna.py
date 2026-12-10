@@ -1,18 +1,8 @@
-"""Lab 1: DNA basics.
-
-Indexing: find_sites returns 1-based positions. Other functions take no positions.
-parse_fasta, most_gc_rich_window and storage_mb are NOT in the supplied lab files
-and are unimplemented stubs.
-"""
-
 COMPLEMENT = {"A": "T", "T": "A", "C": "G", "G": "C"}
 
 
 def complement(seq: str) -> str:
-    result = ""
-    for c in seq:
-        result += COMPLEMENT[c]
-    return result
+    return "".join(COMPLEMENT.get(c, c) for c in seq.upper())
 
 
 def reverse_complement(seq: str) -> str:
@@ -20,49 +10,86 @@ def reverse_complement(seq: str) -> str:
 
 
 def gc_content(seq: str) -> float:
-    count = 0
-    for c in seq:
-        if c in "CG":
-            count += 1
-    return count / len(seq)
+    s = seq.upper()
+    if not s:
+        return 0.0
+    count = sum(1 for c in s if c in "CG")
+    return count / len(s)
 
 
 def hydrogen_bonds(seq: str) -> int:
-    count = 0
-    for c in seq:
+    total = 0
+    for c in seq.upper():
         if c in "AT":
-            count += 2
-        else:
-            count += 3
-    return count
+            total += 2
+        elif c in "CG":
+            total += 3
+    return total
 
 
 def is_palindromic_site(seq: str) -> bool:
-    return seq == reverse_complement(seq)
+    s = seq.upper()
+    if not s or any(c not in COMPLEMENT for c in s):
+        return False
+    return s == reverse_complement(s)
 
 
 def find_sites(seq: str, site: str) -> list[int]:
-    """1-based start positions of every (overlapping) occurrence of site in seq."""
-    positions = []
-    for i in range(len(seq)):
-        j = 0
-        while j < len(site) and i + j < len(seq) and site[j] == seq[i + j]:
-            j += 1
-        if j == len(site):
-            positions.append(i + 1)
-    return positions
+    s = seq.upper()
+    pat = site.upper()
+    if not s or not pat or len(pat) > len(s):
+        return []
+    m = len(pat)
+    return [i + 1 for i in range(len(s) - m + 1) if s[i:i + m] == pat]
 
 
-def most_gc_rich_window(seq: str, window: int):
-    """TODO: return (zero-based start index, window string, GC fraction). Not in supplied labs."""
-    raise NotImplementedError("lab1_dna.most_gc_rich_window is not implemented")
+def most_gc_rich_window(seq: str, window: int) -> tuple[int, str, float]:
+    s = seq.upper()
+    if not s or window <= 0:
+        return 0, "", 0.0
+    if window >= len(s):
+        return 0, s, gc_content(s)
+
+    best_idx = 0
+    best_win = s[:window]
+    best_gc = gc_content(best_win)
+
+    for i in range(1, len(s) - window + 1):
+        w = s[i:i + window]
+        gc = gc_content(w)
+        if gc > best_gc:
+            best_idx, best_win, best_gc = i, w, gc
+
+    return best_idx, best_win, best_gc
 
 
-def parse_fasta(text: str) -> dict:
-    """TODO: return {record name: sequence}. Not in supplied labs."""
-    raise NotImplementedError("lab1_dna.parse_fasta is not implemented")
+def parse_fasta(text: str) -> dict[str, str]:
+    records: dict[str, str] = {}
+    current_name: str | None = None
+    chunks: list[str] = []
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith(">"):
+            if current_name is not None:
+                records[current_name] = "".join(chunks)
+            header = line[1:].strip()
+            current_name = header.split()[0] if header else f"record_{len(records) + 1}"
+            chunks = []
+        elif current_name is not None:
+            chunks.append("".join(line.split()).upper())
+
+    if current_name is not None:
+        records[current_name] = "".join(chunks)
+
+    return records
 
 
-def storage_mb(*args, **kwargs):
-    """TODO: signature unknown (not in supplied labs)."""
-    raise NotImplementedError("lab1_dna.storage_mb is not implemented")
+def storage_mb(seq_or_len: str | int, bits_per_base: int = 2) -> float:
+    n = len(seq_or_len) if isinstance(seq_or_len, str) else int(seq_or_len)
+    if n <= 0 or bits_per_base <= 0:
+        return 0.0
+    return (n * bits_per_base) / (8 * 1e6)
+
