@@ -1,8 +1,3 @@
-"""Lab 2: transcription, translation, mutation classes, PCR, digestion.
-
-Indexing: digest cut_offset is a 0-based offset from the start of the recognition site.
-"""
-
 CODON_TABLE = {
     "TTT": "F", "TTC": "F", "TTA": "L", "TTG": "L",
     "CTT": "L", "CTC": "L", "CTA": "L", "CTG": "L",
@@ -24,17 +19,17 @@ CODON_TABLE = {
 
 
 def transcribe(dna: str) -> str:
-    return dna.replace("T", "U")
+    return dna.upper().replace("T", "U")
 
 
 def translate(mrna: str) -> str:
-    dna = mrna.replace("U", "T")
+    dna = mrna.upper().replace("U", "T")
     start = dna.find("ATG")
     if start == -1:
         return ""
     out = []
     for i in range(start, len(dna) - 2, 3):
-        aa = CODON_TABLE[dna[i:i + 3]]
+        aa = CODON_TABLE.get(dna[i:i + 3], "X")
         if aa == "*":
             break
         out.append(aa)
@@ -42,8 +37,9 @@ def translate(mrna: str) -> str:
 
 
 def classify(orig: str, mut: str) -> str:
-    po, pm = translate(orig), translate(mut)
-    if len(orig) != len(mut) and (len(mut) - len(orig)) % 3 != 0:
+    orig_u, mut_u = orig.upper(), mut.upper()
+    po, pm = translate(orig_u), translate(mut_u)
+    if len(orig_u) != len(mut_u) and (len(mut_u) - len(orig_u)) % 3 != 0:
         return "Frameshift"
     if po == pm:
         return "Silent"
@@ -53,34 +49,55 @@ def classify(orig: str, mut: str) -> str:
 
 
 def pcr_copies(cycles: int, efficiency: float = 1.0) -> float:
-    return (1 + efficiency) ** cycles
+    if cycles < 0:
+        raise ValueError("cycles must be non-negative")
+    return float((1.0 + efficiency) ** cycles)
 
 
 def cycles_needed(target: float, efficiency: float = 1.0) -> int:
+    if target <= 1:
+        return 0
+    if efficiency <= 0:
+        raise ValueError("efficiency must be positive when target > 1")
     n = 0
     while pcr_copies(n, efficiency) < target:
         n += 1
     return n
 
 
-def digest(seq: str, site: str, cut_offset: int) -> list:
-    """Fragment strings after cutting cut_offset bases into each site occurrence."""
-    cuts, start = [], seq.find(site)
+def digest(seq: str, site: str, cut_offset: int = 1) -> list[str]:
+    s = seq.upper()
+    pat = site.upper()
+    if not s:
+        return []
+    if not pat:
+        return [s]
+
+    cuts: list[int] = []
+    start = s.find(pat)
     while start != -1:
-        cuts.append(start + cut_offset)
-        start = seq.find(site, start + 1)
-    pieces, prev = [], 0
-    for c in cuts + [len(seq)]:
-        pieces.append(seq[prev:c])
+        cut_pos = max(0, min(len(s), start + cut_offset))
+        cuts.append(cut_pos)
+        start = s.find(pat, start + 1)
+
+    pieces: list[str] = []
+    prev = 0
+    for c in cuts + [len(s)]:
+        pieces.append(s[prev:c])
         prev = c
     return pieces
 
 
-def copy_sequential(s: str, n: int) -> tuple:
-    return [s for _ in range(2 ** n)], 2 ** n
+def copy_sequential(s: str, n: int) -> tuple[list[str], int]:
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    count = 2 ** n
+    return [s for _ in range(count)], count
 
 
-def copy_doubling(s: str, n: int) -> tuple:
+def copy_doubling(s: str, n: int) -> tuple[list[str], int]:
+    if n < 0:
+        raise ValueError("n must be non-negative")
     pool = [s]
     for _ in range(n):
         pool = pool + pool
