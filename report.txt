@@ -1,0 +1,59 @@
+BioKit report
+=============
+input: example.fasta
+enzyme=GAATTC cut_offset=1 motif_len=4 window=20
+records: 3
+
+[1] FASTA summary
+name length GC
+seq1 107 0.486
+seq2 72 0.500
+seq3 72 0.486
+most GC-rich window (w=20, start is 1-based):
+seq1 start=3 GCGTACGTTAGCGAATTCGG 0.550
+seq2 start=8 CGGATCCGATCGAATTCGGC 0.600
+seq3 start=16 GGATCCGATCGATCGCATGC 0.600
+
+[2] Restriction sites (1-based)
+enzyme: GAATTC
+positions: [15, 40]
+
+[3] Digest fragments
+lengths: [15, 25, 67]
+
+[4] Partial digest reconstruction
+sites X (from [2]): [0, 15, 40, 107]
+L = sorted Delta X: [15, 25, 40, 67, 92, 107]
+brute_force_pdp
+  candidates tested: 10
+  solutions: [[0, 15, 40, 107], [0, 67, 92, 107]]
+partial_digest
+  recursive calls: 5
+  candidates tested: 6
+  solutions: [[0, 15, 40, 107], [0, 67, 92, 107]]
+reconstructed: yes (X is among the solutions)
+
+[5] Motif analysis
+source: input FASTA (3 sequences)
+start vector (brute_force_motif, 1-based): (1, 55, 32)
+consensus: ATGC
+consensus score: 12
+greedy score: 12
+brute-force score: 12
+median string: AGCA
+total distance: 0
+vertices visited: 33 / 341
+leaves examined: 6 / 256
+equivalence (score = t*l - distance): yes
+
+[6] Rearrangement demo
+source: data/permutation.txt
+permutation: (3, 1, 4, 2, 5)
+BFS exact distance: 3
+simple_reversal_sort:
+p(1,2) p(2,4) p(3,4)
+steps: 3
+approximation ratio: 3 / 3 = 1.0
+pancake_sort((3, 1, 4, 2, 5)): [3, 4, 2, 3]
+
+end of report

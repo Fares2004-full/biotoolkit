@@ -4,7 +4,7 @@ import os
 import sys
 from math import comb
 
-from biotoolkit import lab1_dna, lab2_ops, lab3_pdp_brute, lab4_pdp_bb, lab5_motif_score, lab6_motif_search, lab7_rearrangements
+from biotoolkit import lab1_dna, lab2_ops, lab3_pdp_brute, lab4_pdp_bb, lab5_motif_score, lab6_motif_search, lab7_rearrangements, parallel
 
 DNA_LETTERS = set("ACGT")
 MAX_BRUTE_COMBOS = 2_000_000
@@ -107,7 +107,9 @@ def cmd_pdp_brute(args):
     candidates = len({v for v in lengths if v < max(lengths)})
     if comb(candidates, n - 2) > MAX_BRUTE_COMBOS:
         raise CliError("input too large for brute force; use pdp-bb instead")
-    solutions = sorted(lab3_pdp_brute.brute_force_pdp(lengths))
+    # solutions = sorted(lab3_pdp_brute.brute_force_pdp(lengths))
+    # parallel implementation
+    solutions = sorted(parallel.brute_force_pdp_parallel(lengths, args.jobs))
     lines = [f"Points: {n}", f"Solutions: {len(solutions)}"]
     lines += [f"  {_fmt_points(x)}" for x in solutions]
     return "\n".join(lines)
@@ -160,7 +162,9 @@ def cmd_motif_search(args):
     lines = [f"Greedy: motifs={' '.join(greedy)} consensus={lab5_motif_score.consensus(greedy)} "
              f"score={lab5_motif_score.score(greedy)}"]
     if _search_size(seqs, l) <= MAX_BRUTE_COMBOS:
-        starts, best = lab5_motif_score.brute_force_motif(seqs, l)
+        # starts, best = lab5_motif_score.brute_force_motif(seqs, l)
+        # parallel
+        starts, best = parallel.brute_force_motif_parallel(seqs, l, args.jobs)
         lines.append(f"Brute force: starts(1-based)={' '.join(map(str, starts))} score={best}")
     else:
         lines.append("Brute force: skipped (search space too large)")
@@ -180,7 +184,9 @@ def cmd_reversals(args):
         lines.append(f"  step {number}: reverse({i},{j}) -> {' '.join(map(str, state))}")
     lines.append(f"Reversals used: {len(steps)}")
     if len(perm) <= MAX_EXACT_BFS_N:
-        exact = lab7_rearrangements.bfs_distances(len(perm))[perm]
+        # exact = lab7_rearrangements.bfs_distances(len(perm))[perm]
+        # paralle
+        exact = parallel.bfs_distances_parallel(len(perm), args.jobs)[perm]
         ratio = f"{len(steps) / exact:.2f}" if exact else "n/a (already sorted)"
         lines.append(f"Exact reversal distance (BFS): {exact}")
         lines.append(f"Approximation ratio: {ratio}")
@@ -246,6 +252,7 @@ def build_parser():
 
     p = add("pdp-brute", cmd_pdp_brute, "Partial Digest Problem - brute force")
     p.add_argument("distances", nargs="+", type=int)
+    p.add_argument("--jobs", type=int, default=1)
 
     p = add("pdp-bb", cmd_pdp_bb, "Partial Digest Problem - backtracking")
     p.add_argument("distances", nargs="+", type=int)
@@ -258,9 +265,11 @@ def build_parser():
     p = add("motif-search", cmd_motif_search, "Greedy, brute-force and median-string motif search")
     p.add_argument("--seqs", nargs="+", required=True)
     p.add_argument("-l", "--length", type=int, required=True)
+    p.add_argument("--jobs", type=int, default=1)
 
     p = add("reversals", cmd_reversals, "Sort a permutation with reversals")
     p.add_argument("permutation", nargs="+", type=int)
+    p.add_argument("--jobs", type=int, default=1)
 
     p = add("pancake", cmd_pancake, "Sort a permutation with prefix reversals")
     p.add_argument("permutation", nargs="+", type=int)
@@ -273,6 +282,7 @@ def build_parser():
     p.add_argument("--window", type=int, default=20)
     p.add_argument("--permutation", nargs="+", type=int)
     p.add_argument("--output", default="report.txt")
+    
     return parser
 
 
